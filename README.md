@@ -1,8 +1,18 @@
 # Precios SNIIM — frontend mejorado (desplegable)
 
-App que consulta en vivo los precios al mayoreo de frutas y hortalizas del
-SNIIM (Secretaría de Economía, México) y los muestra en una interfaz moderna
-y responsiva (funciona en celular).
+App que consulta en vivo los precios al mayoreo de los **mercados agrícolas**
+del SNIIM (Secretaría de Economía, México) y los muestra en una interfaz
+moderna y responsiva (funciona en celular).
+
+Cubre las 5 secciones de precios del portal:
+
+| Sección | Tipo de consulta |
+|---|---|
+| Frutas y hortalizas | por fecha |
+| Flores | por fecha |
+| Granos básicos | por semana del mes |
+| Aceites y grasas | por semana del mes |
+| Insumos agrícolas | por quincena del mes |
 
 ## Archivos
 
@@ -45,10 +55,19 @@ si estás en la misma red Wi-Fi.
 
 ## API (mismas rutas en Vercel y Render)
 
-- `GET /api/metadatos` → mercados, productos y orígenes
-- `GET /api/precios?fecha=AAAA-MM-DD&destino=100&origen=-1&modo=2`
-  → `{mercado, categorias:[{categoria, productos:[{producto, calidad,
-  presentacion, origen, precio_min, precio_max, precio_frecuente, obs}]}]}`
+- `GET /api/metadatos?seccion=frutas` → mercados, productos y orígenes de la sección
+  (secciones: `frutas`, `flores`, `granos`, `aceites`, `insumos`)
+- `GET /api/precios?seccion=...&destino=100&...`
+  → `{categorias:[{categoria, productos:[{producto, calidad,
+  presentacion, origen, precio_min, precio_max, precio_frecuente, obs}]}],
+  desde, hasta}`
 
-Parámetros: `fecha` (vacío = hoy), `destino` (100 = CEDA Iztapalapa por
-defecto), `origen` (-1 = todos), `modo` (2 = kg calculado, 1 = presentación).
+Parámetros por sección:
+- `frutas`/`flores`: `fecha` (AAAA-MM-DD, vacío = hoy), `origen` (-1 = todos),
+  `modo` (2 = kg calculado, 1 = presentación).
+- `granos`/`aceites`: `semana` (1-5), `mes` (1-12), `anio`.
+- `insumos`: `quincena` (1-2), `mes`, `anio`.
+- `destino`: id del mercado/estado; si no existe en la sección se usa el primero.
+
+Los datos se actualizan los días hábiles (lunes a viernes); las secciones
+semanales y quincenas muestran la última quincena/semana publicada.

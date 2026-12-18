@@ -1,11 +1,19 @@
-# Función serverless de Vercel: metadatos del SNIIM
-# (mercados, productos y orígenes) — sin dependencias externas
+# -*- coding: utf-8 -*-
+# Función serverless de Vercel: metadatos por sección del SNIIM
 import html
 import re
 import urllib.request
 
 BASE = "https://www.economia-sniim.gob.mx/nuevo/"
-CONSULTA_URL = BASE + "Consultas/MercadosNacionales/PreciosDeMercado/Agricolas/ConsultaFrutasYHortalizas.aspx"
+PATH = "Consultas/MercadosNacionales/PreciosDeMercado/Agricolas/"
+
+SECTIONS = {
+    "frutas":  {"nombre": "Frutas y Hortalizas", "page": "ConsultaFrutasYHortalizas.aspx", "kind": "fecha"},
+    "flores":  {"nombre": "Flores",              "page": "ConsultaFlores.aspx",            "kind": "fecha"},
+    "granos":  {"nombre": "Granos básicos",      "page": "ConsultaGranos.aspx",            "kind": "semana"},
+    "aceites": {"nombre": "Aceites y grasas",    "page": "ConsultaAceites.aspx",           "kind": "semana"},
+    "insumos": {"nombre": "Insumos agrícolas",   "page": "ConsultaInsumos.aspx",           "kind": "quincena"},
+}
 
 
 def fetch(url):
@@ -32,9 +40,13 @@ def parse_select(page, name):
     return [{"id": v, "nombre": strip_tags(t)} for v, t in opts if v != "-1"]
 
 
-def metadata():
-    page = fetch(CONSULTA_URL)
+def metadata(seccion="frutas"):
+    cfg = SECTIONS[seccion]
+    page = fetch(BASE + PATH + cfg["page"])
     return {
+        "seccion": seccion,
+        "nombre": cfg["nombre"],
+        "kind": cfg["kind"],
         "mercados": parse_select(page, "ddlDestino"),
         "productos": parse_select(page, "ddlProducto"),
         "origenes": parse_select(page, "ddlOrigen"),
@@ -42,4 +54,5 @@ def metadata():
 
 
 def handler(event, context):
-    return metadata()
+    params = event.get("queryStringParameters") or {}
+    return metadata(params.get("seccion") or "frutas")

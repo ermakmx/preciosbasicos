@@ -6,56 +6,49 @@ y responsiva (funciona en celular).
 
 ## Archivos
 
-- `app.py` — backend Flask (proxy + parser del sitio del SNIIM)
-- `index.html` — frontend (se sirve solo, sin depender de nada externo)
-- `requirements.txt`, `wsgi.py`, `Procfile` — para despliegue
-- `server.py` — versión para correr en local sin Flask
+- `index.html` — frontend (estático, se sirve solo)
+- `api/metadatos.py` y `api/precios.py` — funciones serverless para **Vercel**
+- `app.py`, `wsgi.py`, `Procfile`, `requirements.txt` — versión Flask para
+  **Render** (o cualquier host con gunicorn)
+- `render.yaml` — Blueprint de Render
+- `server.py` — versión para correr en local sin dependencias
 
-## Opción A: PythonAnywhere (recomendada, 100% gratuita)
+## Opción A: Vercel (recomendada ahora — Render tiene incidente en el plan free)
 
-1. Crea cuenta gratuita en https://www.pythonanywhere.com (nivel "Beginner").
-2. Abre una **Files** (o consola) y sube los 3 archivos a tu carpeta home:
-   `app.py`, `index.html`, `requirements.txt`.
-3. Ve a la pestaña **Web** → crea un nuevo web app (Python, ruta vacía,
-   manual config).
-4. En el archivo de configuración WSGI (puedes editarlo en "Edit your WSGI file")
-   deja solo:
-   ```python
-   import sys
-   path = '/home/TUUSUARIO'
-   if path not in sys.path:
-       sys.path.append(path)
-   from app import app as application
-   ```
-   (o usa el archivo `wsgi.py` de este paquete con la misma idea).
-5. Ejecuta en la consola de PythonAnywhere: `pip3 install --user flask`
-   (no es necesario gunicorn ahí).
-6. **Reload** el web app y visita: `http://TUUSUARIO.pythonanywhere.com`
-   — ábrelo desde el celular con ese enlace.
+1. Crea cuenta gratuita en https://vercel.com.
+2. "Add New Project" → importa el repo `ermakmx/preciosbasicos`.
+   Vercel detecta `index.html` (estático) y las funciones en `api/`
+   automáticamente; no requiere configuración extra.
+3. Te da una URL pública tipo `https://preciosbasicos.vercel.app`
+   → ábrela desde el celular.
+   El plan Hobby (free) permite conexiones salientes arbitrarias, así el
+   proxy al SNIIM funciona sin restricción.
 
-## Opción B: Render (también gratuita)
+## Opción B: Render (cuando se resuelva su incidente actual)
 
-1. Crea un repo (GitHub/GitLab) con estos archivos.
-2. En https://render.com crea un **Web Service** free del repo.
-3. Render detecta el `Procfile` y usa `requirements.txt` automáticamente.
-4. Te da una URL pública tipo `https://tu-app.onrender.com`.
-   Nota: el plan free "duerme" tras ~15 min sin uso; la primera carga
-   después puede tardar ~30 s.
+El repo ya tiene `render.yaml` (Blueprint) y `Procfile`: crea un Web Service
+free desde el repo y Render hará todo solo.
 
-## Uso local
+## Opción C: PythonAnywhere — ⚠️ NO recomendada
+
+Su plan free bloquea conexiones salientes hacia sitios que no estén en su
+whitelist (el SNIIM no lo está), así que el proxy fallaría. Solo sirve si
+tienes cuenta de pago.
+
+## Uso local (sin publicar)
 
 ```
 python server.py
 ```
-y abre http://127.0.0.1:8765
+y abre http://127.0.0.1:8765 — o desde el celular con `http://TU_IP_LOCAL:8765`
+si estás en la misma red Wi-Fi.
 
-## API (si quieres consumirla desde otra app)
+## API (mismas rutas en Vercel y Render)
 
-- `GET /api/metadatos` → `{"mercados":[{id,nombre}...], "productos":[...], "origenes":[...]}`
-- `GET /api/precios?fecha=2026-12-18&destino=100&origen=-1&modo=2`
-  → `{"mercado":...,"categorias":[{"categoria":"Frutas","productos":[{producto,
-  calidad,presentacion,origen,precio_min,precio_max,precio_frecuente,obs}]}]}`
+- `GET /api/metadatos` → mercados, productos y orígenes
+- `GET /api/precios?fecha=AAAA-MM-DD&destino=100&origen=-1&modo=2`
+  → `{mercado, categorias:[{categoria, productos:[{producto, calidad,
+  presentacion, origen, precio_min, precio_max, precio_frecuente, obs}]}]}`
 
-Parámetros: `fecha` (AAAA-MM-DD o vacío = hoy), `destino` (id de mercado,
-100 = CEDA Iztapalapa por defecto), `origen` (-1 = todos), `modo`
-(2 = por kilogramo calculado, 1 = presentación comercial).
+Parámetros: `fecha` (vacío = hoy), `destino` (100 = CEDA Iztapalapa por
+defecto), `origen` (-1 = todos), `modo` (2 = kg calculado, 1 = presentación).

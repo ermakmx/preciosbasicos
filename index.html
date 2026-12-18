@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precios al mayoreo · SNIIM</title>
+<style>
+  :root{
+    --verde:#015729; --verde-claro:#2e7d32; --bg:#f6f8f7; --panel:#fff;
+    --texto:#1b2b22; --gris:#667; --borde:#e3e7e5; --rojo:#b23c17;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--texto)}
+  header{background:var(--verde);color:#fff;padding:18px 28px}
+  header h1{margin:0;font-size:1.25rem;font-weight:600}
+  header p{margin:4px 0 0;font-size:.85rem;opacity:.85}
+  header a{color:#cde8d6}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;background:var(--panel);border:1px solid var(--borde);
+      border-radius:12px;padding:14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .bar label{font-size:.75rem;color:var(--gris);display:block;margin-bottom:4px}
+  .bar .campo{flex:1;min-width:150px}
+  .bar input,.bar select{width:100%;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;
+      font-size:.9rem;background:#fff}
+  .bar input:focus,.bar select:focus{outline:2px solid var(--verde-claro)}
+  .kpis{display:flex;gap:12px;margin:14px 0;flex-wrap:wrap}
+  .kpi{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--borde);border-radius:12px;padding:12px 16px}
+  .kpi .num{font-size:1.3rem;font-weight:700;color:var(--verde)}
+  .kpi .lbl{font-size:.75rem;color:var(--gris)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .chip{border:1px solid var(--borde);background:var(--panel);border-radius:20px;padding:6px 14px;
+      font-size:.85rem;cursor:pointer}
+  .chip.activo{background:var(--verde);color:#fff;border-color:var(--verde)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--borde);
+      box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  th,td{padding:9px 12px;font-size:.88rem;text-align:left;border-bottom:1px solid var(--borde)}
+  th{background:#eef3f0;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--gris);cursor:pointer;user-select:none}
+  tr:hover td{background:#f4faf6}
+  td.precio{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  td.frec{font-weight:700;color:var(--verde)}
+  td.min{color:var(--gris)} td.max{color:var(--gris)}
+  .estado{padding:30px;text-align:center;color:var(--gris)}
+  .estado.error{color:var(--rojo)}
+  footer{max-width:1200px;margin:0 auto;padding:10px 28px;font-size:.78rem;color:var(--gris)}
+  @media(max-width:640px){.bar{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Precios al mayoreo · Frutas y Hortalizas</h1>
+  <p>Datos del <a href="https://www.economia-sniim.gob.mx/nuevo/" target="_blank">SNIIM — Secretaría de Economía</a>
+     · Se actualiza los días hábiles de lunes a viernes</p>
+</header>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="campo"><label>Fecha</label><input type="date" id="fecha"></div>
+    <div class="campo"><label>Mercado de destino</label><select id="mercado"></select></div>
+    <div class="campo"><label>Origen</label><select id="origen"><option value="-1">Todos</option></select></div>
+    <div class="campo"><label>Precios por</label>
+      <select id="modo">
+        <option value="2">Kilogramo (calculado)</option>
+        <option value="1">Presentación comercial (encuestado)</option>
+      </select></div>
+    <div class="campo"><label>Buscar producto</label><input id="buscar" placeholder="Ej. aguacate, tomate…"></div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="num" id="kpiN">–</div><div class="lbl">registros</div></div>
+    <div class="kpi"><div class="num" id="kpiBarato">–</div><div class="lbl">más económico (precio frecuente)</div></div>
+    <div class="kpi"><div class="num" id="kpiProm">–</div><div class="lbl">precio frecuente promedio</div></div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div class="estado" id="estado">Cargando…</div>
+  <div id="tabla"></div>
+</div>
+
+<footer>Frontend local con datos en vivo del SNIIM · precios en pesos mexicanos por kilogramo calculado o presentación comercial, según lo seleccionado.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let datos = null, filtroCat = null;
+
+async function cargarMetadatos(){
+  const r = await fetch('/api/metadatos'); const m = await r.json();
+  const selM = $('mercado');
+  m.mercados.forEach(x=>{ const o=document.createElement('option'); o.value=x.id; o.textContent=x.nombre; selM.appendChild(o); });
+  selM.value = '100'; // Central de Abasto de Iztapalapa por defecto
+  const selO = $('origen');
+  m.origenes.forEach(x=>{ const o=document.createElement('option'); o.value=x.id; o.textContent=x.nombre; selO.appendChild(o); });
+  selO.value='-1';
+}
+
+async function cargarPrecios(){
+  const q = new URLSearchParams({
+    fecha: $('fecha').value, destino: $('mercado').value,
+    origen: $('origen').value, modo: $('modo').value
+  });
+  $('estado').className='estado'; $('estado').style.display='block';
+  $('estado').textContent='Cargando…'; $('tabla').innerHTML='';
+  try{
+    const r = await fetch('/api/precios?'+q); datos = await r.json();
+    if(datos.error) throw new Error(datos.error);
+    render();
+  }catch(e){ $('estado').className='estado error'; $('estado').textContent='Error: '+e.message; }
+}
+
+function render(){
+  const buscar = $('buscar').value.trim().toLowerCase();
+  const chips = $('chips'); chips.innerHTML='';
+  const cats = datos.categorias.map(c=>c.categoria);
+  const mkChip=(txt,activo,fn)=>{const b=document.createElement('button');b.className='chip'+(activo?' activo':'');b.textContent=txt;b.onclick=fn;chips.appendChild(b);};
+  mkChip('Todas',filtroCat===null,()=>{filtroCat=null;render();});
+  cats.forEach(c=>mkChip(c,filtroCat===c,()=>{filtroCat=c;render();}));
+
+  const filas=[]; const baratos=[];
+  datos.categorias.forEach(cat=>{
+    if(filtroCat && cat.categoria!==filtroCat) return;
+    cat.productos.forEach(p=>{
+      if(buscar && !(p.producto+' '+p.origen+' '+p.presentacion).toLowerCase().includes(buscar)) return;
+      filas.push(p);
+      if(p.precio_frecuente!=null) baratos.push(p);
+    });
+  });
+  $('kpiN').textContent=filas.length;
+  if(baratos.length){
+    const b=baratos.reduce((a,x)=>x.precio_frecuente<a.precio_frecuente?x:a);
+    $('kpiBarato').textContent='$'+b.precio_frecuente.toFixed(2)+' · '+b.producto;
+    const prom=baratos.reduce((s,p)=>s+p.precio_frecuente,0)/baratos.length;
+    $('kpiProm').textContent='$'+prom.toFixed(2);
+  }else{$('kpiBarato').textContent='–';$('kpiProm').textContent='–';}
+
+  const t=document.createElement('table');
+  const cols=['Producto','Calidad','Presentación','Origen','Mín','Máx','Frecuente'];
+  const keys=['producto','calidad','presentacion','origen','precio_min','precio_max','precio_frecuente'];
+  t.innerHTML='<thead><tr>'+cols.map((c,i)=>`<th data-i="${i}">${c}</th>`).join('')+'</tr></thead><tbody></tbody>';
+  const tb=t.querySelector('tbody');
+  const pintar=()=>{
+    tb.innerHTML=filas.map(p=>`<tr>
+      <td>${p.producto}</td><td>${p.calidad}</td><td>${p.presentacion}</td><td>${p.origen}</td>
+      <td class="precio min">${p.precio_min!=null?p.precio_min.toFixed(2):'–'}</td>
+      <td class="precio max">${p.precio_max!=null?p.precio_max.toFixed(2):'–'}</td>
+      <td class="precio frec">${p.precio_frecuente!=null?'$'+p.precio_frecuente.toFixed(2):'–'}</td></tr>`).join('');
+  };
+  let dirAct=null, colAct=null;
+  t.querySelectorAll('th').forEach(th=>th.onclick=()=>{
+    const i=+th.dataset.i;
+    const dir=(colAct===i&&dirAct==='asc')?'desc':'asc';
+    colAct=i; dirAct=dir;
+    filas.sort((a,b)=>{
+      const va=a[keys[i]],vb=b[keys[i]];
+      if(typeof va==='number'||typeof vb==='number') return dir==='asc'?(va??1e9)-(vb??1e9):(vb??-1e9)-(va??-1e9);
+      return String(va).localeCompare(String(vb),'es')*(dir==='asc'?1:-1);
+    });
+    pintar();
+  });
+  pintar();
+  $('tabla').innerHTML=''; $('tabla').appendChild(t);
+  $('estado').style.display = filas.length?'none':'block';
+  $('estado').textContent = filas.length?'':'Sin resultados para este filtro.';
+}
+
+$('fecha').value=new Date().toISOString().slice(0,10);
+let t; $('buscar').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(render,250);});
+['fecha','mercado','origen','modo'].forEach(id=>$(id).addEventListener('change',cargarPrecios));
+cargarMetadatos().then(cargarPrecios).catch(e=>{$('estado').className='estado error';$('estado').textContent='Error cargando datos: '+e.message;});
+</script>
+</body>
+</html>
